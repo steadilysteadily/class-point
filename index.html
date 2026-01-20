@@ -1,0 +1,512 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>우리반 상점 대시보드</title>
+    <!-- Chart.js 라이브러리 (그래프용) -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts (깔끔한 폰트) -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #4F46E5;
+            --primary-hover: #4338ca;
+            --bg: #F3F4F6;
+            --card-bg: #ffffff;
+            --text: #1F2937;
+            --danger: #EF4444;
+            --gold: #FFD700;
+            --silver: #C0C0C0;
+            --bronze: #CD7F32;
+        }
+
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        h1 {
+            color: var(--primary);
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        /* 레이아웃 그리드 */
+        .dashboard-grid {
+            display: grid;
+            grid-template-columns: 1fr 2fr;
+            gap: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .dashboard-grid {
+                grid-template-columns: 1fr; /* 모바일에서는 1열 */
+            }
+        }
+
+        /* 카드 스타일 */
+        .card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+            margin-bottom: 20px;
+        }
+
+        .card h2 {
+            margin-top: 0;
+            font-size: 1.2rem;
+            border-bottom: 2px solid var(--bg);
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+
+        /* 입력 폼 스타일 */
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            font-size: 0.9rem;
+        }
+
+        input, select {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 1rem;
+            box-sizing: border-box; /* 패딩 포함 크기 계산 */
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background-color: var(--primary-hover);
+        }
+
+        button.btn-danger {
+            background-color: var(--danger);
+            margin-top: 5px;
+        }
+
+        button.btn-secondary {
+            background-color: #6B7280;
+            margin-top: 5px;
+        }
+
+        .btn-small {
+            width: auto;
+            padding: 5px 10px;
+            font-size: 0.8rem;
+        }
+
+        /* 테이블 스타일 */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            text-align: left;
+            padding: 12px;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            background-color: #f8fafc;
+            color: #64748b;
+        }
+
+        /* 순위 아이콘 */
+        .rank-icon {
+            display: inline-block;
+            width: 24px;
+            text-align: center;
+            border-radius: 50%;
+            font-weight: bold;
+        }
+        .rank-1 { color: var(--gold); font-size: 1.2em; text-shadow: 1px 1px 0px rgba(0,0,0,0.1); }
+        .rank-2 { color: var(--silver); font-size: 1.1em; }
+        .rank-3 { color: var(--bronze); font-size: 1.1em; }
+
+        /* 데이터 관리 버튼 영역 */
+        .data-controls {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        
+        .score-change {
+            font-weight: bold;
+        }
+        .score-plus { color: var(--primary); }
+        .score-minus { color: var(--danger); }
+
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>🏆 우리반 상점 대시보드</h1>
+        <p>학생들의 성장을 기록하고 응원합니다</p>
+    </header>
+
+    <div class="dashboard-grid">
+        <!-- 왼쪽 패널: 입력 및 제어 -->
+        <div class="left-panel">
+            
+            <!-- 학생 등록 -->
+            <div class="card">
+                <h2>👤 학생 등록</h2>
+                <div class="form-group">
+                    <input type="text" id="newStudentName" placeholder="학생 이름 입력 (예: 홍길동)">
+                </div>
+                <button onclick="addStudent()">학생 추가</button>
+            </div>
+
+            <!-- 점수 부여 -->
+            <div class="card">
+                <h2>✨ 점수 관리</h2>
+                <div class="form-group">
+                    <label>학생 선택</label>
+                    <select id="studentSelect">
+                        <option value="">학생을 선택하세요</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>점수 (마이너스 가능)</label>
+                    <input type="number" id="scoreInput" placeholder="예: 5 또는 -3" value="1">
+                </div>
+                <button onclick="updateScore()">점수 부여</button>
+            </div>
+
+            <!-- 데이터 관리 (백업/복구) -->
+            <div class="card">
+                <h2>💾 데이터 관리</h2>
+                <p style="font-size:0.8rem; color:#666; margin-bottom:10px;">
+                    데이터는 현재 브라우저에만 저장됩니다. 다른 컴퓨터에서 사용하려면 백업 파일을 다운로드하세요.
+                </p>
+                <div class="data-controls">
+                    <button class="btn-secondary" onclick="exportData()">백업(다운로드)</button>
+                    <button class="btn-danger" onclick="document.getElementById('fileInput').click()">복구(업로드)</button>
+                    <input type="file" id="fileInput" style="display:none" onchange="importData(this)" accept=".json">
+                </div>
+                <button class="btn-danger" onclick="resetAllData()" style="margin-top:10px;">초기화</button>
+            </div>
+        </div>
+
+        <!-- 오른쪽 패널: 시각화 및 리스트 -->
+        <div class="right-panel">
+            
+            <!-- 차트 영역 -->
+            <div class="card">
+                <h2>📊 실시간 순위 그래프</h2>
+                <div style="height: 300px;">
+                    <canvas id="rankingChart"></canvas>
+                </div>
+            </div>
+
+            <!-- 상세 리스트 -->
+            <div class="card">
+                <h2>📋 학생 목록 (순위순)</h2>
+                <table>
+                    <thead>
+                        <tr>
+                            <th width="15%">순위</th>
+                            <th width="35%">이름</th>
+                            <th width="30%">상점</th>
+                            <th width="20%">관리</th>
+                        </tr>
+                    </thead>
+                    <tbody id="studentTableBody">
+                        <!-- 자바스크립트로 데이터가 들어감 -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- 데이터 관리 (상태) ---
+    let students = [];
+    let myChart = null;
+
+    // --- 초기화 ---
+    window.onload = function() {
+        loadData();
+        renderAll();
+    };
+
+    // --- 핵심 기능 함수들 ---
+
+    // 1. 학생 추가
+    function addStudent() {
+        const nameInput = document.getElementById('newStudentName');
+        const name = nameInput.value.trim();
+
+        if (!name) {
+            alert("이름을 입력해주세요!");
+            return;
+        }
+
+        // 중복 이름 체크
+        if (students.some(s => s.name === name)) {
+            alert("이미 등록된 이름입니다.");
+            return;
+        }
+
+        students.push({
+            id: Date.now(), // 고유 ID
+            name: name,
+            score: 0
+        });
+
+        nameInput.value = '';
+        saveData();
+        renderAll();
+        alert(`${name} 학생이 등록되었습니다.`);
+    }
+
+    // 2. 점수 업데이트
+    function updateScore() {
+        const select = document.getElementById('studentSelect');
+        const scoreInput = document.getElementById('scoreInput');
+        
+        const studentId = Number(select.value);
+        const scoreToAdd = Number(scoreInput.value);
+
+        if (!studentId) {
+            alert("학생을 선택해주세요.");
+            return;
+        }
+        if (scoreToAdd === 0) {
+            alert("0점은 부여할 수 없습니다.");
+            return;
+        }
+
+        const student = students.find(s => s.id === studentId);
+        if (student) {
+            student.score += scoreToAdd;
+            saveData();
+            renderAll();
+            // 알림 대신 부드러운 UX를 위해 입력창 초기화만 함 (선택적)
+            scoreInput.value = '1'; 
+        }
+    }
+
+    // 3. 학생 삭제
+    function deleteStudent(id) {
+        if (confirm("정말 이 학생을 삭제하시겠습니까? 기록이 모두 사라집니다.")) {
+            students = students.filter(s => s.id !== id);
+            saveData();
+            renderAll();
+        }
+    }
+
+    // --- 렌더링 (화면 그리기) ---
+
+    function renderAll() {
+        // 점수 높은 순으로 정렬
+        students.sort((a, b) => b.score - a.score);
+
+        updateSelectOptions();
+        updateTable();
+        updateChart();
+    }
+
+    function updateSelectOptions() {
+        const select = document.getElementById('studentSelect');
+        // 현재 선택된 값 유지
+        const currentVal = select.value;
+        
+        // 초기화 후 다시 채우기
+        select.innerHTML = '<option value="">학생을 선택하세요</option>';
+        
+        // 이름순 정렬하여 옵션에 표시 (찾기 쉽도록)
+        const sortedByName = [...students].sort((a, b) => a.name.localeCompare(b.name));
+        
+        sortedByName.forEach(s => {
+            const option = document.createElement('option');
+            option.value = s.id;
+            option.textContent = s.name;
+            select.appendChild(option);
+        });
+
+        select.value = currentVal;
+    }
+
+    function updateTable() {
+        const tbody = document.getElementById('studentTableBody');
+        tbody.innerHTML = '';
+
+        students.forEach((s, index) => {
+            const tr = document.createElement('tr');
+            
+            // 순위 아이콘 처리
+            let rankDisplay = index + 1;
+            if (index === 0) rankDisplay = '🥇';
+            else if (index === 1) rankDisplay = '🥈';
+            else if (index === 2) rankDisplay = '🥉';
+
+            // 점수 색상 처리
+            const scoreClass = s.score >= 0 ? 'score-plus' : 'score-minus';
+
+            tr.innerHTML = `
+                <td><span class="rank-icon rank-${index+1}">${rankDisplay}</span></td>
+                <td style="font-weight:bold;">${s.name}</td>
+                <td class="${scoreClass}">${s.score}점</td>
+                <td>
+                    <button class="btn-danger btn-small" onclick="deleteStudent(${s.id})">삭제</button>
+                </td>
+            `;
+            tbody.appendChild(tr);
+        });
+    }
+
+    function updateChart() {
+        const ctx = document.getElementById('rankingChart').getContext('2d');
+        
+        // 차트 데이터 준비
+        const names = students.map(s => s.name);
+        const scores = students.map(s => s.score);
+        const backgroundColors = students.map((_, i) => {
+            if (i === 0) return 'rgba(255, 215, 0, 0.7)'; // 1등 골드
+            if (i === 1) return 'rgba(192, 192, 192, 0.7)'; // 2등 실버
+            if (i === 2) return 'rgba(205, 127, 50, 0.7)'; // 3등 브론즈
+            return 'rgba(79, 70, 229, 0.5)'; // 나머지 기본색
+        });
+
+        // 기존 차트 파괴 후 재생성 (업데이트 버그 방지)
+        if (myChart) {
+            myChart.destroy();
+        }
+
+        myChart = new Chart(ctx, {
+            type: 'bar',
+            data: {
+                labels: names,
+                datasets: [{
+                    label: '상점 현황',
+                    data: scores,
+                    backgroundColor: backgroundColors,
+                    borderColor: 'rgba(79, 70, 229, 1)',
+                    borderWidth: 1
+                }]
+            },
+            options: {
+                indexAxis: 'y', // 가로 막대 그래프 (이름 보기가 더 편함)
+                responsive: true,
+                maintainAspectRatio: false,
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        grid: { display: true, color: '#f0f0f0' }
+                    },
+                    y: {
+                        grid: { display: false }
+                    }
+                },
+                plugins: {
+                    legend: { display: false }
+                }
+            }
+        });
+    }
+
+    // --- 데이터 저장/로드 (LocalStorage & File) ---
+
+    function saveData() {
+        localStorage.setItem('classPointsData', JSON.stringify(students));
+    }
+
+    function loadData() {
+        const data = localStorage.getItem('classPointsData');
+        if (data) {
+            students = JSON.parse(data);
+        }
+    }
+
+    function resetAllData() {
+        if (confirm("정말 모든 데이터를 초기화하시겠습니까? 복구할 수 없습니다.")) {
+            students = [];
+            localStorage.removeItem('classPointsData');
+            renderAll();
+        }
+    }
+
+    // 백업 파일 다운로드
+    function exportData() {
+        const dataStr = JSON.stringify(students);
+        const dataUri = 'data:application/json;charset=utf-8,'+ encodeURIComponent(dataStr);
+        
+        const exportFileDefaultName = `상점데이터_${new Date().toISOString().slice(0,10)}.json`;
+
+        const linkElement = document.createElement('a');
+        linkElement.setAttribute('href', dataUri);
+        linkElement.setAttribute('download', exportFileDefaultName);
+        linkElement.click();
+    }
+
+    // 백업 파일 불러오기
+    function importData(inputElement) {
+        const file = inputElement.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(e) {
+            try {
+                const content = e.target.result;
+                const parsedData = JSON.parse(content);
+                
+                if (Array.isArray(parsedData)) {
+                    if (confirm("기존 데이터가 덮어씌워집니다. 진행하시겠습니까?")) {
+                        students = parsedData;
+                        saveData();
+                        renderAll();
+                        alert("데이터 복구가 완료되었습니다.");
+                    }
+                } else {
+                    alert("잘못된 데이터 형식입니다.");
+                }
+            } catch (err) {
+                alert("파일을 읽는 중 오류가 발생했습니다.");
+            }
+        };
+        reader.readAsText(file);
+        inputElement.value = ''; // 같은 파일 다시 선택 가능하게 초기화
+    }
+</script>
+
+</body>
+</html>
